@@ -9,7 +9,12 @@ exports.handler = async (event) => {
   }
 
   try {
-    const { imageBase64, mediaType } = JSON.parse(event.body);
+    const body = JSON.parse(event.body);
+    const { imageBase64, mediaType } = body;
+
+    if (!imageBase64) {
+      return { statusCode: 400, body: JSON.stringify({ error: 'No image provided' }) };
+    }
 
     const resp = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -19,14 +24,18 @@ exports.handler = async (event) => {
         'anthropic-version': '2023-06-01'
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
+        model: 'claude-opus-4-6',
         max_tokens: 800,
         messages: [{
           role: 'user',
           content: [
             {
               type: 'image',
-              source: { type: 'base64', media_type: mediaType || 'image/jpeg', data: imageBase64 }
+              source: {
+                type: 'base64',
+                media_type: mediaType || 'image/jpeg',
+                data: imageBase64
+              }
             },
             {
               type: 'text',
@@ -37,16 +46,26 @@ exports.handler = async (event) => {
       })
     });
 
+    if (!resp.ok) {
+      const errText = await resp.text();
+      console.error('Anthropic API error:', resp.status, errText);
+      return { statusCode: 500, body: JSON.stringify({ error: `API error: ${resp.status}` }) };
+    }
+
     const data = await resp.json();
     const raw = (data.content || []).map(b => b.text || '').join('').replace(/```json|```/g, '').trim();
     const result = JSON.parse(raw);
 
     return {
       statusCode: 200,
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*'
+      },
       body: JSON.stringify(result)
     };
   } catch (e) {
+    console.error('Function error:', e);
     return {
       statusCode: 500,
       body: JSON.stringify({ error: e.message })

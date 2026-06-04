@@ -366,28 +366,46 @@ async function handleImg(file,thumbId,side){
   document.getElementById('fcard').classList.add('on');
 }
 
+async function compressImage(dataUrl, maxW=1200){
+  return new Promise(res=>{
+    const img=new Image();
+    img.onload=()=>{
+      const scale=Math.min(1, maxW/Math.max(img.width,img.height));
+      const c=document.createElement('canvas');
+      c.width=img.width*scale; c.height=img.height*scale;
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      res(c.toDataURL('image/jpeg',0.85));
+    };
+    img.src=dataUrl;
+  });
+}
+
 async function runOCR(file,dataUrl){
   const prog=document.getElementById('prog');
   const fill=document.getElementById('prog-fill');
   const txt=document.getElementById('prog-txt');
-  prog.classList.add('on');fill.style.width='15%';txt.textContent='讀取圖片…';
+  prog.classList.add('on');fill.style.width='15%';txt.textContent='壓縮圖片…';
 
   let data={name:'',title:'',company:'',dept:'',category:'',phone:'',mobile:'',email:'',address:'',web:''};
   try{
+    const compressed=await compressImage(dataUrl);
     fill.style.width='40%';txt.textContent='AI 辨識中…';
     const resp=await fetch('/.netlify/functions/card-ocr',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
-        imageBase64:dataUrl.split(',')[1],
-        mediaType:file.type||'image/jpeg'
+        imageBase64:compressed.split(',')[1],
+        mediaType:'image/jpeg'
       })
     });
     fill.style.width='85%';
     if(resp.ok){
-      data={...data,...await resp.json()};
-      txt.textContent='辨識完成 ✓';
+      const json=await resp.json();
+      if(json.error){ txt.textContent='辨識失敗：'+json.error; }
+      else{ data={...data,...json}; txt.textContent='辨識完成 ✓'; }
     }else{
+      const err=await resp.text();
+      console.error('OCR resp error:',resp.status,err);
       txt.textContent='辨識失敗，請手動填寫';
     }
   }catch(e){
