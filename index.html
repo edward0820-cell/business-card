@@ -366,51 +366,76 @@ async function handleImg(file,thumbId,side){
   document.getElementById('fcard').classList.add('on');
 }
 
-async function compressImage(dataUrl, maxW=1200){
-  return new Promise(res=>{
-    const img=new Image();
-    img.onload=()=>{
-      const scale=Math.min(1, maxW/Math.max(img.width,img.height));
-      const c=document.createElement('canvas');
-      c.width=img.width*scale; c.height=img.height*scale;
-      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-      res(c.toDataURL('image/jpeg',0.85));
-    };
-    img.src=dataUrl;
-  });
-}
-
 async function runOCR(file,dataUrl){
   const prog=document.getElementById('prog');
   const fill=document.getElementById('prog-fill');
   const txt=document.getElementById('prog-txt');
-  prog.classList.add('on');fill.style.width='15%';txt.textContent='壓縮圖片…';
+  prog.classList.add('on');fill.style.width='10%';txt.textContent='載入辨識引擎…';
 
   let data={name:'',title:'',company:'',dept:'',category:'',phone:'',mobile:'',email:'',address:'',web:''};
   try{
-    const compressed=await compressImage(dataUrl);
-    fill.style.width='40%';txt.textContent='AI 辨識中…';
-    const resp=await fetch('/.netlify/functions/card-ocr',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        imageBase64:compressed.split(',')[1],
-        mediaType:'image/jpeg'
-      })
-    });
-    fill.style.width='85%';
-    if(resp.ok){
-      const json=await resp.json();
-      if(json.error){ txt.textContent='辨識失敗：'+json.error; }
-      else{ data={...data,...json}; txt.textContent='辨識完成 ✓'; }
-    }else{
-      const err=await resp.text();
-      console.error('OCR resp error:',resp.status,err);
-      txt.textContent='辨識失敗，請手動填寫';
+    // Load Tesseract if not loaded
+    if(!window.Tesseract){
+      await new Promise((res,rej)=>{
+        const s=document.createElement('script');
+        s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload=res; s.onerror=rej;
+        document.head.appendChild(s);
+      });
     }
+    fill.style.width='20%';txt.textContent='辨識中（需約10~20秒）…';
+
+    const result = await Tesseract.recognize(dataUrl, 'chi_tra+eng', {
+      logger: m => {
+        if(m.status==='recognizing text'){
+          fill.style.width=(20+m.progress*65)+'%';
+        }
+      }
+    });
+
+    fill.style.width='88%';txt.textContent='解析文字…';
+    const lines = result.data.text.split('\n').map(l=>l.trim()).filter(Boolean);
+    const fullText = lines.join('\n');
+    console.log('OCR raw:', fullText);
+
+    // Parse fields from raw text
+    // Name: usually the largest/boldest text - look for Chinese name pattern
+    const nameLine = lines.find(l=>/^[\u4e00-\u9fa5]{2,4}(\s+[A-Za-z,. -]+)?$/.test(l.trim()));
+    if(nameLine) data.name = nameLine.replace(/\s+[A-Za-z,. -]+$/, '').trim();
+
+    // Phone patterns
+    const phoneMatch = fullText.match(/(?:電話|TEL|T)[:\s]*([\d\-()#ext ]+)/i);
+    const mobileMatch = fullText.match(/(?:手機|Mobile|MOB|M)[:\s]*(09[\d\-]+)/i) ||
+                        fullText.match(/(09\d{2}[\-\s]?\d{3}[\-\s]?\d{3})/);
+    const telMatch = fullText.match(/(0[2-8][-\s]?\d{4}[-\s]?\d{4}(?:#\d+)?)/);
+    if(phoneMatch) data.phone = phoneMatch[1].trim();
+    else if(telMatch) data.phone = telMatch[1].trim();
+    if(mobileMatch) data.mobile = (mobileMatch[1]||mobileMatch[0]).trim();
+
+    // Email
+    const emailMatch = fullText.match(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/);
+    if(emailMatch) data.email = emailMatch[0];
+
+    // Website
+    const webMatch = fullText.match(/(?:www\.|https?:\/\/)[^\s]+/i);
+    if(webMatch) data.web = webMatch[0];
+
+    // Address: line with 市/縣/區/路/街/號
+    const addrLine = lines.find(l=>/[市縣區路街號樓]/.test(l) && l.length > 6);
+    if(addrLine) data.address = addrLine;
+
+    // Company: line with 公司/局/院/大學/集團/股份
+    const coLine = lines.find(l=>/公司|有限|股份|集團|局|處|院|大學|學校|飯店|酒店/.test(l));
+    if(coLine) data.company = coLine;
+
+    // Title: common title keywords
+    const titleLine = lines.find(l=>/總監|經理|主任|專員|委員|董事|總裁|執行|副總|主管|校長|教授|副理|工程師|設計師|顧問|助理/.test(l));
+    if(titleLine) data.title = titleLine;
+
+    txt.textContent = '辨識完成 ✓（請確認並修正）';
   }catch(e){
     txt.textContent='辨識失敗，請手動填寫';
-    console.warn(e);
+    console.warn('OCR error:', e);
   }
   fill.style.width='100%';
   const fm={category:'cat',address:'addr'};
