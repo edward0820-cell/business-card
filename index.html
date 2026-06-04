@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>名片資料庫</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2ede4;--white:#fffefb;--ink:#1a1410;--ink2:#3a342c;
+  --muted:#8a8070;--border:#d8d0c4;--accent:#b5341e;--blue:#1e4d7a;
+  --green:#2a6e48;
+  --r:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Serif TC',serif;background:var(--bg);color:var(--ink);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+nav{background:var(--ink);display:flex;align-items:center;padding:0 20px;height:52px;flex-shrink:0;gap:0}
+.brand{font-size:.9rem;font-weight:700;color:#fff;letter-spacing:.08em;margin-right:24px;display:flex;align-items:center;gap:8px}
+.brand-dot{width:8px;height:8px;background:var(--accent);border-radius:50%}
+.tabs{display:flex;height:100%}
+.tab{padding:0 16px;height:100%;display:flex;align-items:center;font-size:.78rem;letter-spacing:.06em;color:#666;border-bottom:2px solid transparent;cursor:pointer;transition:all .15s;user-select:none}
+.tab:hover{color:#fff}
+.tab.on{color:#fff;border-bottom-color:var(--accent)}
+.nav-r{margin-left:auto;display:flex;gap:10px;align-items:center}
+.pill{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:3px 10px;font-size:.68rem;font-family:'DM Mono',monospace;color:#888}
+.pill b{color:#fff}
+
+.views{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.view{display:none;flex:1;overflow:hidden}
+.view.on{display:flex;flex-direction:column}
+
+/* SCAN */
+#v-scan{padding:20px;gap:16px;overflow-y:auto}
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.upload-slot{border:2px dashed var(--border);border-radius:var(--r);background:var(--white);cursor:pointer;position:relative;transition:all .2s;overflow:hidden}
+.upload-slot:hover,.upload-slot.drag{border-color:var(--accent);background:#fdf5f3}
+.upload-slot.filled{border-color:var(--blue);border-style:solid}
+.upload-slot input{position:absolute;inset:0;opacity:0;cursor:pointer;z-index:10;width:100%;height:100%}
+.slot-thumb{height:110px;display:flex;align-items:center;justify-content:center;background:var(--bg);overflow:hidden}
+.slot-thumb img{width:100%;height:100%;object-fit:cover}
+.slot-thumb .slot-icon{font-size:1.8rem;opacity:.4}
+.slot-foot{padding:8px 10px;display:flex;align-items:center;justify-content:space-between}
+.slot-label{font-size:.72rem;font-weight:700;letter-spacing:.06em}
+.slot-sub{font-size:.65rem;color:var(--muted)}
+
+.prog-wrap{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;display:none}
+.prog-wrap.on{display:block}
+.prog-head{font-size:.78rem;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.spin{display:inline-block;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.prog-track{height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:var(--blue);width:0%;transition:width .3s}
+
+.fields-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:16px;display:none}
+.fields-card.on{display:block}
+.fields-title{font-size:.65rem;color:var(--muted);letter-spacing:.12em;font-family:'DM Mono',monospace;margin-bottom:12px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.fi{display:flex;flex-direction:column;gap:3px}
+.fi.full{grid-column:1/-1}
+.fi label{font-size:.6rem;color:var(--muted);letter-spacing:.1em;font-family:'DM Mono',monospace}
+.fi input{border:1px solid var(--border);border-radius:5px;padding:7px 9px;font-size:.82rem;font-family:'Noto Serif TC',serif;background:var(--bg);color:var(--ink);outline:none;transition:border .15s}
+.fi input:focus{border-color:var(--blue)}
+.tags-row{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.tag{padding:3px 9px;border-radius:12px;font-size:.68rem;border:1px solid var(--border);background:var(--bg);display:flex;align-items:center;gap:3px}
+.tag .tx{cursor:pointer;color:var(--muted);font-size:.6rem}
+.tag.add{border-style:dashed;color:var(--muted);cursor:pointer}
+.fi-notes textarea{width:100%;border:1px solid var(--border);border-radius:5px;padding:8px 10px;font-family:'Noto Serif TC',serif;font-size:.8rem;color:var(--ink);background:var(--bg);resize:none;height:60px;outline:none;transition:border .15s}
+.fi-notes textarea:focus{border-color:var(--blue)}
+.act-row{display:flex;gap:8px;margin-top:12px}
+.btn{padding:8px 16px;border-radius:6px;font-size:.76rem;font-family:'Noto Serif TC',serif;cursor:pointer;border:1px solid var(--border);background:var(--white);color:var(--ink);transition:all .15s;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.btn:hover{border-color:var(--ink);background:var(--ink);color:#fff}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn.primary:hover{background:#163b5e}
+.btn.ok{background:var(--green);color:#fff;border-color:var(--green)}
+.btn.ok:hover{background:#1d5234}
+
+/* DB */
+#v-db{flex-direction:column}
+.db-bar{padding:12px 20px;display:flex;align-items:center;gap:10px;background:var(--white);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+.db-title{font-size:1rem;font-weight:700;margin-right:4px}
+.search-wrap{flex:1;min-width:160px;position:relative}
+.search-wrap input{width:100%;padding:7px 10px 7px 30px;border:1px solid var(--border);border-radius:6px;font-size:.78rem;font-family:'Noto Serif TC',serif;background:var(--bg);color:var(--ink);outline:none}
+.search-wrap input:focus{border-color:var(--blue)}
+.search-wrap .si{position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:.8rem;color:var(--muted);pointer-events:none}
+.filter-chips{display:flex;gap:5px;flex-wrap:wrap}
+.chip{padding:5px 10px;border-radius:14px;font-size:.68rem;border:1px solid var(--border);background:var(--bg);cursor:pointer;transition:all .15s;white-space:nowrap}
+.chip.on,.chip:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+.vt{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.vt-b{padding:6px 10px;cursor:pointer;font-size:.8rem;color:var(--muted);border:none;background:var(--white);transition:all .15s}
+.vt-b.on{background:var(--ink);color:#fff}
+
+.db-body{flex:1;overflow-y:auto;padding:16px 20px}
+.db-body::-webkit-scrollbar{width:4px}
+.db-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.cat-group{margin-bottom:24px}
+.cat-lbl{font-size:.63rem;color:var(--muted);letter-spacing:.14em;font-family:'DM Mono',monospace;padding-bottom:6px;border-bottom:1px solid var(--border);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.cat-lbl b{color:var(--ink);font-size:.75rem}
+
+.crow{background:var(--white);border:1px solid var(--border);border-radius:var(--r);display:flex;overflow:hidden;margin-bottom:8px;cursor:pointer;transition:all .18s}
+.crow:hover{border-color:var(--blue);transform:translateY(-1px);box-shadow:0 4px 16px rgba(26,20,16,.1)}
+.crow .ci{width:200px;flex-shrink:0;background:#111;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;min-height:100px}
+.crow .ci img{width:100%;height:100%;object-fit:cover;transition:transform .3s}
+.crow .ci:hover img{transform:scale(1.05)}
+.crow .ci .av{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:700;color:#fff}
+.crow .ci .flip-btn{position:absolute;bottom:6px;right:6px;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:2px 8px;font-size:.62rem;cursor:pointer;font-family:'DM Mono',monospace;z-index:5;transition:all .15s}
+.crow .ci .flip-btn:hover{background:var(--blue)}
+.crow .cb{flex:1;padding:13px 16px;min-width:0;display:flex;flex-direction:column;gap:3px}
+.cb .cn{font-size:1rem;font-weight:700}
+.cb .ct{font-size:.76rem;color:var(--muted);margin-bottom:4px}
+.cb .ct strong{color:var(--blue)}
+.cb .cf{display:flex;flex-wrap:wrap;gap:4px 16px}
+.cf-item{font-size:.72rem;color:var(--ink2);display:flex;align-items:center;gap:4px}
+.cf-lbl{font-size:.58rem;color:var(--muted);font-family:'DM Mono',monospace;letter-spacing:.05em}
+.cb .ctags{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}
+.ctag{padding:2px 7px;border-radius:10px;font-size:.62rem;border:1px solid var(--border);background:var(--bg);color:var(--muted)}
+.crow .cm{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;padding:12px 14px;flex-shrink:0}
+.cm-date{font-size:.6rem;color:var(--muted);font-family:'DM Mono',monospace}
+.cm-btns{display:flex;gap:5px}
+.ib{width:28px;height:28px;border-radius:5px;border:1px solid var(--border);background:var(--bg);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.75rem;color:var(--muted);transition:all .15s}
+.ib:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ib.del:hover{background:var(--accent);border-color:var(--accent)}
+
+#db-grid.gmode{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+#db-grid.gmode .crow{flex-direction:column}
+#db-grid.gmode .crow .ci{width:100%;height:130px}
+#db-grid.gmode .crow .cm{flex-direction:row;align-items:center;padding:8px 12px 12px}
+
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty .ei{font-size:3rem;opacity:.2;margin-bottom:12px}
+.empty p{font-size:.8rem;line-height:1.8}
+
+/* Modal */
+#mov{display:none;position:fixed;inset:0;background:rgba(26,20,16,.55);z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+#mov.on{display:flex}
+#mod{background:var(--white);border-radius:10px;width:min(92vw,540px);max-height:92vh;overflow-y:auto;box-shadow:0 24px 80px rgba(26,20,16,.2)}
+.mod-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.mod-av{width:46px;height:46px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;font-weight:700;color:#fff;flex-shrink:0}
+.mod-name{font-size:1.05rem;font-weight:700}
+.mod-sub{font-size:.76rem;color:var(--muted);margin-top:2px}
+.mod-x{margin-left:auto;cursor:pointer;font-size:1.1rem;color:var(--muted);line-height:1}
+.mod-body{padding:16px 20px}
+.mod-img{background:#111;border-radius:7px;overflow:hidden;margin-bottom:16px;position:relative}
+.mod-img img{width:100%;max-height:190px;object-fit:contain;display:block;cursor:zoom-in}
+.mod-img .no-img{height:90px;display:flex;align-items:center;justify-content:center;color:#555;font-size:.72rem;font-family:'DM Mono',monospace}
+.mod-img-tabs{display:flex;gap:4px;position:absolute;top:8px;left:8px;z-index:5}
+.mit{padding:3px 10px;border-radius:12px;font-size:.68rem;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.5);color:#fff;cursor:pointer;font-family:'Noto Serif TC',serif;transition:all .15s;backdrop-filter:blur(3px)}
+.mit.on{background:var(--blue);border-color:var(--blue)}
+.mfg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.mf{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:9px 11px}
+.mf.full{grid-column:1/-1}
+.mf label{font-size:.58rem;color:var(--muted);letter-spacing:.1em;font-family:'DM Mono',monospace;display:block;margin-bottom:3px}
+.mf input{width:100%;border:none;background:transparent;font-family:'Noto Serif TC',serif;font-size:.82rem;color:var(--ink);outline:none;padding:0}
+.mod-tags{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.mod-notes{width:100%;border:1px solid var(--border);border-radius:6px;padding:9px 11px;font-family:'Noto Serif TC',serif;font-size:.8rem;color:var(--ink);background:var(--bg);resize:none;height:60px;outline:none}
+.mod-foot{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:7px;flex-wrap:wrap}
+
+/* Lightbox */
+#lb{display:none;position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:500;align-items:center;justify-content:center;cursor:zoom-out;backdrop-filter:blur(6px)}
+#lb.on{display:flex}
+#lb img{max-width:94vw;max-height:92vh;object-fit:contain;border-radius:5px;animation:lbin .18s ease}
+@keyframes lbin{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:scale(1)}}
+#lb .lbx{position:fixed;top:14px;right:18px;color:#fff;font-size:1.5rem;cursor:pointer;opacity:.6}
+#lb .lbx:hover{opacity:1}
+#lb .lbn{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);color:#fff;font-size:.72rem;font-family:'DM Mono',monospace;opacity:.5;white-space:nowrap}
+
+/* Dialog */
+#cdov{display:none;position:fixed;inset:0;background:rgba(26,20,16,.5);z-index:600;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+#cdov.on{display:flex}
+#cdd{background:var(--white);border-radius:var(--r);width:min(88vw,360px);overflow:hidden;box-shadow:0 20px 60px rgba(26,20,16,.2)}
+.cd-h{padding:16px 20px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.cd-t{font-size:.9rem;font-weight:700}
+.cd-b{padding:14px 20px}
+.cd-m{font-size:.82rem;color:var(--ink2);line-height:1.6;margin-bottom:10px}
+.cd-i{width:100%;border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-family:'Noto Serif TC',serif;font-size:.82rem;color:var(--ink);background:var(--bg);outline:none;display:none}
+.cd-i:focus{border-color:var(--blue)}
+.cd-f{padding:10px 20px 16px;display:flex;gap:7px;justify-content:flex-end}
+
+#toast{position:fixed;bottom:20px;right:20px;background:var(--ink);color:#fff;padding:9px 16px;border-radius:6px;font-size:.74rem;font-family:'DM Mono',monospace;transform:translateY(50px);opacity:0;transition:all .25s;z-index:999;pointer-events:none}
+#toast.on{transform:translateY(0);opacity:1}
+
+@media print{
+  nav,.db-bar,.cm-btns,.act-row,#v-scan{display:none!important}
+  #v-db{display:flex!important}
+  .crow{break-inside:avoid;box-shadow:none}
+}
+@media(max-width:580px){
+  .crow{flex-direction:column}
+  .crow .ci{width:100%;height:120px}
+  .crow .cm{flex-direction:row;align-items:center;padding:8px 12px 12px}
+  #v-scan{padding:14px}
+  .upload-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand"><div class="brand-dot"></div>名片資料庫</div>
+  <div class="tabs">
+    <div class="tab on" data-v="scan">📷 掃描</div>
+    <div class="tab" data-v="db">🗂 資料庫</div>
+  </div>
+  <div class="nav-r">
+    <div class="pill">共 <b id="sn">0</b> 張</div>
+    <div class="pill"><b id="sc">0</b> 家</div>
+  </div>
+</nav>
+
+<div class="views">
+
+<div class="view on" id="v-scan">
+  <div class="upload-grid">
+    <div class="upload-slot" id="sl-front">
+      <input type="file" id="fi-front" accept="image/*">
+      <div class="slot-thumb" id="th-front"><div class="slot-icon">📷</div></div>
+      <div class="slot-foot"><span class="slot-label">正面</span><span class="slot-sub">點擊上傳</span></div>
+    </div>
+    <div class="upload-slot" id="sl-back">
+      <input type="file" id="fi-back" accept="image/*">
+      <div class="slot-thumb" id="th-back"><div class="slot-icon">🔄</div></div>
+      <div class="slot-foot"><span class="slot-label">背面</span><span class="slot-sub">選填</span></div>
+    </div>
+  </div>
+
+  <div class="prog-wrap" id="prog">
+    <div class="prog-head"><span class="spin">⚙</span><span id="prog-txt">識別中…</span></div>
+    <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+  </div>
+
+  <div class="fields-card" id="fcard">
+    <div class="fields-title">識別結果 — 確認後存入</div>
+    <div class="fgrid">
+      <div class="fi"><label>姓名</label><input id="f-name" type="text"></div>
+      <div class="fi"><label>職稱</label><input id="f-title" type="text"></div>
+      <div class="fi full"><label>公司</label><input id="f-company" type="text"></div>
+      <div class="fi"><label>部門</label><input id="f-dept" type="text"></div>
+      <div class="fi"><label>分類</label><input id="f-cat" type="text" placeholder="飯店業/政府/教育…"></div>
+      <div class="fi"><label>電話</label><input id="f-phone" type="text"></div>
+      <div class="fi"><label>手機</label><input id="f-mobile" type="text"></div>
+      <div class="fi full"><label>Email</label><input id="f-email" type="text"></div>
+      <div class="fi full"><label>地址</label><input id="f-addr" type="text"></div>
+      <div class="fi"><label>網站</label><input id="f-web" type="text"></div>
+      <div class="fi"><label>日期</label><input id="f-date" type="date"></div>
+    </div>
+    <div style="font-size:.6rem;color:var(--muted);letter-spacing:.1em;font-family:'DM Mono',monospace;margin-bottom:6px">標籤</div>
+    <div class="tags-row" id="ptags"></div>
+    <div class="fi-notes"><textarea id="f-notes" placeholder="備忘…"></textarea></div>
+    <div class="act-row">
+      <button class="btn ok" id="btn-save">✓ 存入資料庫</button>
+      <button class="btn" id="btn-discard">✕ 捨棄</button>
+    </div>
+  </div>
+</div>
+
+<div class="view" id="v-db">
+  <div class="db-bar">
+    <div class="db-title">資料庫</div>
+    <div class="search-wrap"><span class="si">🔍</span><input type="text" id="db-s" placeholder="搜尋…"></div>
+    <div class="filter-chips" id="fchips"></div>
+    <div class="vt">
+      <button class="vt-b on" id="vt-l">☰</button>
+      <button class="vt-b" id="vt-g">⊞</button>
+    </div>
+    <button class="btn" onclick="exportCSV()">📊 CSV</button>
+    <button class="btn" onclick="window.print()">🖨</button>
+  </div>
+  <div class="db-body"><div id="db-grid"></div></div>
+</div>
+
+</div>
+
+<!-- Modal -->
+<div id="mov"><div id="mod">
+  <div class="mod-head">
+    <div class="mod-av" id="m-av"></div>
+    <div><div class="mod-name" id="m-nm"></div><div class="mod-sub" id="m-sb"></div></div>
+    <span class="mod-x" id="mod-x">✕</span>
+  </div>
+  <div class="mod-body">
+    <div class="mod-img" id="m-img"></div>
+    <div class="mfg">
+      <div class="mf"><label>姓名</label><input id="m-name" type="text"></div>
+      <div class="mf"><label>職稱</label><input id="m-title" type="text"></div>
+      <div class="mf full"><label>公司</label><input id="m-company" type="text"></div>
+      <div class="mf"><label>部門</label><input id="m-dept" type="text"></div>
+      <div class="mf"><label>分類</label><input id="m-cat" type="text"></div>
+      <div class="mf"><label>電話</label><input id="m-phone" type="text"></div>
+      <div class="mf"><label>手機</label><input id="m-mobile" type="text"></div>
+      <div class="mf full"><label>Email</label><input id="m-email" type="text"></div>
+      <div class="mf full"><label>地址</label><input id="m-addr" type="text"></div>
+      <div class="mf"><label>網站</label><input id="m-web" type="text"></div>
+      <div class="mf"><label>日期</label><input id="m-date" type="date"></div>
+    </div>
+    <div style="font-size:.6rem;color:var(--muted);letter-spacing:.1em;font-family:'DM Mono',monospace;margin-bottom:6px">標籤</div>
+    <div class="mod-tags" id="m-tags"></div>
+    <div style="font-size:.6rem;color:var(--muted);letter-spacing:.1em;font-family:'DM Mono',monospace;margin-bottom:6px">備忘</div>
+    <textarea class="mod-notes" id="m-notes"></textarea>
+  </div>
+  <div class="mod-foot">
+    <button class="btn primary" id="m-save">✓ 儲存</button>
+    <button class="btn" id="m-copy">⎘ 複製</button>
+    <button class="btn" id="m-vcf">📥 vCard</button>
+    <button class="btn" id="m-del" style="margin-left:auto">✕ 刪除</button>
+  </div>
+</div></div>
+
+<div id="lb" onclick="lbClose()">
+  <span class="lbx" onclick="lbClose()">✕</span>
+  <img id="lb-img" src="" alt="">
+  <span class="lbn" id="lb-n"></span>
+</div>
+
+<div id="cdov"><div id="cdd">
+  <div class="cd-h"><span id="cd-ic">⚠</span><span class="cd-t" id="cd-t">確認</span></div>
+  <div class="cd-b">
+    <div class="cd-m" id="cd-m"></div>
+    <input class="cd-i" id="cd-i" type="text">
+  </div>
+  <div class="cd-f" id="cd-f"></div>
+</div></div>
+
+<div id="toast"></div>
+
+<script>
+let cards = JSON.parse(localStorage.getItem('bc3')||'[]');
+let eid=null, vmode='list', afilter='';
+let pFront=null, pBack=null, prevTags=[];
+const COLORS=['#b5341e','#1e4d7a','#2a6e48','#7b3f99','#b08c3a','#1a7a8a'];
+const col=n=>{let h=0;for(let c of(n||'?'))h=(h*31+c.charCodeAt(0))&0xffffff;return COLORS[h%COLORS.length]};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const td=()=>new Date().toISOString().slice(0,10);
+
+function save(){localStorage.setItem('bc3',JSON.stringify(cards));updateStats()}
+function updateStats(){
+  document.getElementById('sn').textContent=cards.length;
+  document.getElementById('sc').textContent=new Set(cards.map(c=>c.company).filter(Boolean)).size;
+}
+
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
+  t.classList.add('on');
+  document.getElementById('v-'+t.dataset.v).classList.add('on');
+  if(t.dataset.v==='db')renderDB();
+}));
+
+function setupSlot(slotId,inputId,thumbId,side){
+  const slot=document.getElementById(slotId);
+  const inp=document.getElementById(inputId);
+  slot.addEventListener('dragover',e=>{e.preventDefault();slot.classList.add('drag')});
+  slot.addEventListener('dragleave',()=>slot.classList.remove('drag'));
+  slot.addEventListener('drop',e=>{e.preventDefault();slot.classList.remove('drag');if(e.dataTransfer.files[0])handleImg(e.dataTransfer.files[0],thumbId,side)});
+  inp.addEventListener('change',()=>{if(inp.files[0])handleImg(inp.files[0],thumbId,side);inp.value=''});
+}
+setupSlot('sl-front','fi-front','th-front','front');
+setupSlot('sl-back','fi-back','th-back','back');
+
+async function handleImg(file,thumbId,side){
+  if(!file.type.startsWith('image/')){toast('請選擇圖片');return}
+  const dataUrl=await new Promise(res=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.readAsDataURL(file)});
+  document.getElementById(thumbId).innerHTML=`<img src="${dataUrl}">`;
+  document.getElementById('sl-'+side).classList.add('filled');
+  if(side==='front'){pFront=dataUrl;await runOCR(file,dataUrl)}
+  else pBack=dataUrl;
+  document.getElementById('fcard').classList.add('on');
+}
+
+async function runOCR(file,dataUrl){
+  const prog=document.getElementById('prog');
+  const fill=document.getElementById('prog-fill');
+  const txt=document.getElementById('prog-txt');
+  prog.classList.add('on');fill.style.width='15%';txt.textContent='讀取圖片…';
+
+  let data={name:'',title:'',company:'',dept:'',category:'',phone:'',mobile:'',email:'',address:'',web:''};
+  try{
+    fill.style.width='40%';txt.textContent='AI 辨識中…';
+    const resp=await fetch('/.netlify/functions/card-ocr',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        imageBase64:dataUrl.split(',')[1],
+        mediaType:file.type||'image/jpeg'
+      })
+    });
+    fill.style.width='85%';
+    if(resp.ok){
+      data={...data,...await resp.json()};
+      txt.textContent='辨識完成 ✓';
+    }else{
+      txt.textContent='辨識失敗，請手動填寫';
+    }
+  }catch(e){
+    txt.textContent='辨識失敗，請手動填寫';
+    console.warn(e);
+  }
+  fill.style.width='100%';
+  const fm={category:'cat',address:'addr'};
+  ['name','title','company','dept','category','phone','mobile','email','address','web'].forEach(f=>{
+    document.getElementById('f-'+(fm[f]||f)).value=data[f]||'';
+  });
+  document.getElementById('f-date').value=td();
+  document.getElementById('f-notes').value='';
+  renderPTags([]);
+  setTimeout(()=>{prog.classList.remove('on');fill.style.width='0'},700);
+}
+
+function renderPTags(tags){
+  prevTags=[...tags];
+  document.getElementById('ptags').innerHTML=
+    prevTags.map(t=>`<span class="tag">${t}<span class="tx" onclick="removePT('${t}')"> ✕</span></span>`).join('')+
+    `<span class="tag add" onclick="addPT()">+ 標籤</span>`;
+}
+async function addPT(){const t=await cPrompt('新增標籤','標籤名稱');if(t&&!prevTags.includes(t)){prevTags.push(t);renderPTags(prevTags)}}
+function removePT(t){renderPTags(prevTags.filter(x=>x!==t))}
+
+document.getElementById('btn-save').addEventListener('click',()=>{
+  const g=id=>document.getElementById(id).value.trim();
+  if(!g('f-name')){toast('請填入姓名');return}
+  const c={id:uid(),name:g('f-name'),title:g('f-title'),company:g('f-company'),dept:g('f-dept'),
+    category:g('f-cat'),phone:g('f-phone'),mobile:g('f-mobile'),email:g('f-email'),
+    address:g('f-addr'),web:g('f-web'),date:g('f-date')||td(),
+    notes:g('f-notes'),tags:[...prevTags],imageFront:pFront||'',imageBack:pBack||''};
+  cards.unshift(c);save();resetScan();
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
+  document.querySelector('[data-v="db"]').classList.add('on');
+  document.getElementById('v-db').classList.add('on');
+  renderDB();toast('✓ 已存入資料庫');
+});
+
+document.getElementById('btn-discard').addEventListener('click',resetScan);
+function resetScan(){
+  pFront=null;pBack=null;
+  ['front','back'].forEach(s=>{
+    document.getElementById('th-'+s).innerHTML=`<div class="slot-icon">${s==='front'?'📷':'🔄'}</div>`;
+    document.getElementById('sl-'+s).classList.remove('filled');
+  });
+  document.getElementById('fcard').classList.remove('on');
+  document.getElementById('prog').classList.remove('on');
+  ['name','title','company','dept','cat','phone','mobile','email','addr','web','notes'].forEach(f=>{
+    const el=document.getElementById('f-'+f);if(el)el.value='';
+  });
+  renderPTags([]);
+}
+
+function buildChips(){
+  const cats=[...new Set(cards.map(c=>c.category).filter(Boolean))];
+  document.getElementById('fchips').innerHTML=
+    `<span class="chip on" onclick="setFilter(this,'')">全部</span>`+
+    cats.map(c=>`<span class="chip" onclick="setFilter(this,'${c}')">${c}</span>`).join('');
+}
+function setFilter(el,cat){
+  document.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));
+  el.classList.add('on');afilter=cat;renderDB();
+}
+function renderDB(){
+  buildChips();
+  const q=document.getElementById('db-s').value.toLowerCase();
+  let data=[...cards];
+  if(afilter)data=data.filter(c=>c.category===afilter);
+  if(q)data=data.filter(c=>[c.name,c.company,c.title,c.email,c.phone].some(v=>v&&v.toLowerCase().includes(q)));
+  const grid=document.getElementById('db-grid');
+  if(!data.length){grid.className='';grid.innerHTML=`<div class="empty"><div class="ei">📇</div><p>${cards.length?'無符合結果':'尚無名片<br>請至掃描頁建檔'}</p></div>`;return}
+  const groups={};
+  data.forEach(c=>{const k=c.category||'未分類';if(!groups[k])groups[k]=[];groups[k].push(c)});
+  grid.className=vmode==='grid'?'gmode':'';
+  grid.innerHTML=Object.entries(groups).map(([k,items])=>`
+    <div class="cat-group">
+      <div class="cat-lbl">${k} <b>${items.length}</b></div>
+      ${items.map(cardHTML).join('')}
+    </div>`).join('');
+}
+function cardHTML(c){
+  const clr=col(c.name);
+  const hasF=!!c.imageFront,hasB=!!c.imageBack;
+  const src=hasF?c.imageFront:'';
+  const nm=(c.name||'').replace(/'/g,"\\'");
+  const imgContent=src
+    ?`<img src="${src}" alt="正面" onclick="event.stopPropagation();lbOpen('${src}','${nm} 正面')">${hasF&&hasB?`<span class="flip-btn" onclick="event.stopPropagation();flipImg('${c.id}',this)">↩ 翻面</span>`:''}`
+    :`<div class="av" style="background:${clr}">${(c.name||'?').slice(0,1)}</div>`;
+  const fields=[
+    c.phone&&`<span class="cf-item"><span class="cf-lbl">TEL</span>${c.phone}</span>`,
+    c.mobile&&`<span class="cf-item"><span class="cf-lbl">MOB</span>${c.mobile}</span>`,
+    c.email&&`<span class="cf-item"><span class="cf-lbl">EMAIL</span>${c.email}</span>`,
+    c.address&&`<span class="cf-item"><span class="cf-lbl">ADDR</span>${c.address}</span>`,
+  ].filter(Boolean).join('');
+  return `<div class="crow" onclick="openMod('${c.id}')">
+    <div class="ci">${imgContent}</div>
+    <div class="cb">
+      <div class="cn">${c.name||'未命名'}</div>
+      <div class="ct">${c.title||''}${c.title&&c.company?' · ':''}<strong>${c.company||''}</strong>${c.dept?' ／ '+c.dept:''}</div>
+      <div class="cf">${fields}</div>
+      ${(c.tags||[]).length?`<div class="ctags">${c.tags.map(t=>`<span class="ctag">${t}</span>`).join('')}</div>`:''}
+    </div>
+    <div class="cm">
+      <span class="cm-date">${(c.date||'').slice(0,10)}</span>
+      <div class="cm-btns" onclick="event.stopPropagation()">
+        <button class="ib" onclick="copyCard('${c.id}')">⎘</button>
+        <button class="ib del" onclick="delCard('${c.id}')">✕</button>
+      </div>
+    </div>
+  </div>`;
+}
+document.getElementById('db-s').addEventListener('input',renderDB);
+document.getElementById('vt-l').addEventListener('click',()=>{vmode='list';document.getElementById('vt-l').classList.add('on');document.getElementById('vt-g').classList.remove('on');renderDB()});
+document.getElementById('vt-g').addEventListener('click',()=>{vmode='grid';document.getElementById('vt-g').classList.add('on');document.getElementById('vt-l').classList.remove('on');renderDB()});
+
+function flipImg(id,btn){
+  const c=cards.find(x=>x.id===id);if(!c||!c.imageFront||!c.imageBack)return;
+  const img=btn.previousElementSibling;
+  const showingFront=img.getAttribute('data-showing')!=='back';
+  const next=showingFront?c.imageBack:c.imageFront;
+  const side=showingFront?'back':'front';
+  img.style.transition='opacity .12s';img.style.opacity='0';
+  setTimeout(()=>{
+    img.src=next;img.style.opacity='1';
+    img.setAttribute('data-showing',side);
+    btn.textContent=showingFront?'↪ 翻回':'↩ 翻面';
+    const nm=(c.name||'').replace(/'/g,"\\'");
+    img.onclick=e=>{e.stopPropagation();lbOpen(next,`${nm} ${side==='front'?'正面':'背面'}`)};
+  },120);
+}
+
+let mTags=[];
+function openMod(id){
+  eid=id;const c=cards.find(x=>x.id===id);if(!c)return;
+  const clr=col(c.name);
+  document.getElementById('m-av').textContent=(c.name||'?').slice(0,1);
+  document.getElementById('m-av').style.background=clr;
+  document.getElementById('m-nm').textContent=c.name||'未命名';
+  document.getElementById('m-sb').textContent=[c.title,c.company].filter(Boolean).join(' · ');
+  const mi=document.getElementById('m-img');
+  const mf=c.imageFront||'',mb=c.imageBack||'';
+  const nm=(c.name||'').replace(/'/g,"\\'");
+  if(mf){
+    mi.innerHTML=`<div class="mod-img-tabs">${`<button class="mit on" onclick="switchMI('front','${mf}','${mb}','${nm}')">正面</button>`}${mb?`<button class="mit" onclick="switchMI('back','${mf}','${mb}','${nm}')">背面</button>`:''}</div><img id="m-mi" src="${mf}" onclick="lbOpen('${mf}','${nm} 正面')">`;
+  }else{mi.innerHTML=`<div class="no-img">📷 無圖片</div>`}
+  ['name','title','company','dept','phone','mobile','email','web','date'].forEach(f=>document.getElementById('m-'+f).value=c[f]||'');
+  document.getElementById('m-cat').value=c.category||'';
+  document.getElementById('m-addr').value=c.address||'';
+  document.getElementById('m-notes').value=c.notes||'';
+  renderMTags(c.tags||[]);
+  document.getElementById('mov').classList.add('on');
+}
+function switchMI(side,front,back,nm){
+  document.querySelectorAll('.mit').forEach(t=>t.classList.toggle('on',t.textContent.includes(side==='front'?'正':'背')));
+  const src=side==='front'?front:back;
+  const img=document.getElementById('m-mi');if(!img)return;
+  img.style.opacity='0';
+  setTimeout(()=>{img.src=src;img.style.opacity='1';img.onclick=()=>lbOpen(src,`${nm} ${side==='front'?'正面':'背面'}`)},130);
+}
+function renderMTags(tags){
+  mTags=[...tags];
+  document.getElementById('m-tags').innerHTML=
+    mTags.map(t=>`<span class="tag">${t}<span class="tx" onclick="removeMT('${t}')"> ✕</span></span>`).join('')+
+    `<span class="tag add" onclick="addMT()">+ 標籤</span>`;
+}
+async function addMT(){const t=await cPrompt('新增標籤','標籤名稱');if(t&&!mTags.includes(t)){mTags.push(t);renderMTags(mTags)}}
+function removeMT(t){renderMTags(mTags.filter(x=>x!==t))}
+document.getElementById('mod-x').addEventListener('click',()=>document.getElementById('mov').classList.remove('on'));
+document.getElementById('mov').addEventListener('click',e=>{if(e.target===document.getElementById('mov'))document.getElementById('mov').classList.remove('on')});
+document.getElementById('m-save').addEventListener('click',()=>{
+  if(!eid)return;const c=cards.find(x=>x.id===eid);if(!c)return;
+  ['name','title','company','dept','phone','mobile','email','web','date'].forEach(f=>c[f]=document.getElementById('m-'+f).value.trim());
+  c.category=document.getElementById('m-cat').value.trim();
+  c.address=document.getElementById('m-addr').value.trim();
+  c.notes=document.getElementById('m-notes').value;c.tags=[...mTags];
+  save();renderDB();document.getElementById('mov').classList.remove('on');toast('✓ 已儲存');
+});
+document.getElementById('m-del').addEventListener('click',async()=>{
+  if(!eid)return;
+  if(!await cConfirm('確定要刪除此名片？'))return;
+  cards=cards.filter(x=>x.id!==eid);save();renderDB();
+  document.getElementById('mov').classList.remove('on');toast('已刪除');
+});
+document.getElementById('m-copy').addEventListener('click',()=>{
+  if(!eid)return;const c=cards.find(x=>x.id===eid);if(!c)return;
+  navigator.clipboard.writeText([c.name&&`姓名：${c.name}`,c.title&&`職稱：${c.title}`,c.company&&`公司：${c.company}`,c.phone&&`電話：${c.phone}`,c.mobile&&`手機：${c.mobile}`,c.email&&`Email：${c.email}`].filter(Boolean).join('\n')).then(()=>toast('已複製'));
+});
+document.getElementById('m-vcf').addEventListener('click',()=>{
+  if(!eid)return;const c=cards.find(x=>x.id===eid);if(!c)return;
+  const v=['BEGIN:VCARD','VERSION:3.0',`FN:${c.name||''}`,c.title?`TITLE:${c.title}`:'',c.company?`ORG:${c.company}`:'',c.phone?`TEL;TYPE=WORK:${c.phone}`:'',c.mobile?`TEL;TYPE=CELL:${c.mobile}`:'',c.email?`EMAIL:${c.email}`:'',c.address?`ADR;TYPE=WORK:;;${c.address};;;;`:'','END:VCARD'].filter(Boolean).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([v],{type:'text/vcard'}));a.download=`${c.name||'名片'}.vcf`;a.click();
+});
+function copyCard(id){const c=cards.find(x=>x.id===id);if(!c)return;navigator.clipboard.writeText([c.name&&`姓名：${c.name}`,c.title&&`職稱：${c.title}`,c.company&&`公司：${c.company}`,c.phone&&`電話：${c.phone}`,c.mobile&&`手機：${c.mobile}`,c.email&&`Email：${c.email}`].filter(Boolean).join('\n')).then(()=>toast('已複製'))}
+async function delCard(id){if(!await cConfirm('確定刪除？'))return;cards=cards.filter(x=>x.id!==id);save();renderDB();toast('已刪除')}
+
+function lbOpen(src,name){document.getElementById('lb-img').src=src;document.getElementById('lb-n').textContent=name||'';document.getElementById('lb').classList.add('on');document.addEventListener('keydown',lbKey)}
+function lbClose(){document.getElementById('lb').classList.remove('on');document.removeEventListener('keydown',lbKey)}
+function lbKey(e){if(e.key==='Escape')lbClose()}
+
+let _res=null;
+function _dlg(type,title,msg,icon){
+  return new Promise(r=>{
+    _res=r;
+    document.getElementById('cd-ic').textContent=icon||'💬';
+    document.getElementById('cd-t').textContent=title;
+    document.getElementById('cd-m').textContent=msg;
+    const inp=document.getElementById('cd-i');
+    inp.style.display=type==='prompt'?'block':'none';inp.value='';
+    document.getElementById('cd-f').innerHTML=type==='confirm'
+      ?`<button class="btn" onclick="_dd(false)">取消</button><button class="btn" style="background:var(--accent);color:#fff;border-color:var(--accent)" onclick="_dd(true)">確定刪除</button>`
+      :`<button class="btn" onclick="_dd(false)">取消</button><button class="btn primary" onclick="_dd(true)">確定</button>`;
+    document.getElementById('cdov').classList.add('on');
+    if(type==='prompt')setTimeout(()=>inp.focus(),50);
+    inp.onkeydown=e=>{if(e.key==='Enter')_dd(true);if(e.key==='Escape')_dd(false)};
+  });
+}
+function _dd(ok){
+  const inp=document.getElementById('cd-i');
+  const v=ok?(inp.style.display==='block'?inp.value.trim()||null:true):false;
+  document.getElementById('cdov').classList.remove('on');
+  if(_res){_res(v);_res=null}
+}
+function cConfirm(msg){return _dlg('confirm','確認刪除',msg,'🗑')}
+function cPrompt(title,ph){document.getElementById('cd-i').placeholder=ph||'';return _dlg('prompt',title,'','✏')}
+
+function exportCSV(){
+  const h='姓名,職稱,公司,部門,分類,電話,手機,Email,地址,網站,日期,標籤,備忘\n';
+  const rows=cards.map(c=>[c.name,c.title,c.company,c.dept,c.category,c.phone,c.mobile,c.email,c.address,c.web,c.date,(c.tags||[]).join('|'),c.notes].map(v=>`"${(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+h+rows],{type:'text/csv'}));a.download='名片資料庫.csv';a.click();
+  toast('CSV 已下載');
+}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2500)}
+
+updateStats();buildChips();
+</script>
+</body>
+</html>
